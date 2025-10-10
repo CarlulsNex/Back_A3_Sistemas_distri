@@ -98,9 +98,11 @@ class CategoriaDAO:
                     cursor.execute(sql, (status, categoriaid))
                     conn.commit()
                     cursor.close()
-                    return [True]
-                except sqlite3.Error as e:
-                    print(f"Erro: {e}")
+                    return [True, "Categoria Criada com Sucesso",201]
+                except mysql.connector.Error as e:
+                    return [False, "Erro ao adicionar categoria", 500]
+            else:
+                return [False, "Erro na conexão com o banco de dados", 500]
 
     ''' CRUD '''
     # Adiciona uma categoria nova.
@@ -115,7 +117,7 @@ class CategoriaDAO:
                 conn.commit()
                 cursor.close()
                 conn.close()
-                return [True]
+                return [True, "Categoria Criada com Sucesso",201]
             except mysql.connector.Error as err:
                 print(f"Erro: {err}")
                 return [False, "Erro ao adicionar categoria", 500]
@@ -138,7 +140,7 @@ class CategoriaDAO:
                 conn.commit()
                 cursor.close()
                 conn.close()
-                return [True]
+                return [True, "Categoria Modificada com Sucesso",201]
             except mysql.connector.Error as err:
                 print(f"Erro: {err}")
                 return [False, "Erro ao editar categoria", 500]

@@ -1,11 +1,14 @@
-from flask import Blueprint, render_template, request, redirect, url_for
+from flask import Blueprint, jsonify
+from flask import request
+from flask_cors import CORS
 from Model.categoriasDAO import CategoriaDAO
 from Model.produtosDAO import ProdutoDAO
 from Model.conexaoDAO import ConexaoDAO
 
 
 # Criação do blueprint
-categorias_blueprint = Blueprint('categorias', __name__, template_folder='View')
+categorias_blueprint = Blueprint('categorias', __name__,)
+CORS(categorias_blueprint)
 
 # Criação de objetos que serão posteriormente utilizados
 categoria_Obj = CategoriaDAO()
@@ -13,86 +16,70 @@ produtos_Obj = ProdutoDAO()
 conexao = ConexaoDAO()
 
 # Função responsável por carregar o template de categorias:      
-@categorias_blueprint.route('/categorias', methods=['GET', 'POST'])
+@categorias_blueprint.route('/api/categorias', methods=['GET'])
 def categorias():
     results = categoria_Obj.visualizarCategoriaDAO()
-    if conexao.banco_conectado():
-        return render_template('categorias.html', categorias=results)
+    if results is not None:
+        return jsonify(results) #Vai vir um Json se God quiser!!!
     else:
-        return "Erro na conexão com o banco de dados"
+        return jsonify({"Erro: Nenhuma Categoria Localizada"}), 500 #Se der erro...
 
 # Função responsável pela adição de uma nova categoria
-@categorias_blueprint.route('/add_categoria', methods=['POST'])
+@categorias_blueprint.route('/api/categoria/criar', methods=['POST'])
 def add_categoria():
-    nome = request.form.get('nome')
-    status = request.form.get('status').upper()
-    acao = request.form.get('DecisaoAdicionar')
-    mensagem_alerta = "Todos os campos são obrigatórios"
-    mensagem_erro = "Erro ao cadastrar categoria"
-    mensagem_sucesso = "Categoria cadastrada com sucesso"
+    dados = request.get_json()
+    nome = dados.get('nome')
+    status = dados.get('status').upper()
+    if not(nome and status):
+        return jsonify({"Erro":"Nome e Status são obrigatórios"}), 400
+    
+    
+    sucesso, mensagem, status_code = categoria_Obj.adicionarCategoriaDAO(nome, status.upper())
 
-    # Caso operação seja cancelada recarrega a página
-    if acao == "cancelar":
-        return redirect(url_for('categorias.categorias'))
-   
-    # tradamento de dados
-    if not (nome and status) and acao == "confirmar":
-        return render_template('categorias.html', mensagem_alerta=mensagem_alerta)  # Caso não sejam passados dados
 
-    elif acao == "confirmar" and categoria_Obj.adicionarCategoriaDAO(nome, status)[0]:
-        return render_template('categorias.html', mensagem_sucesso=mensagem_sucesso)  # Caso de sucesso no processo
+    if sucesso:
+            return jsonify({"Mensagem": "Categoria adicionada com sucesso"}), 201
     else:
-        return render_template('categorias.html', mensagem_erro=mensagem_erro)  # Caso de erro no processo
+        return jsonify({"Erro":"erro ao adicionar Categoria"}),500
+
+    
 
 # Função para editar categoria
-@categorias_blueprint.route('/editar_categoria', methods=['POST'])
+@categorias_blueprint.route('/api/categoria/editar', methods=['POST'])
 def editar_categoria():
-    nome = request.form.get('editar-nome')
-    status = request.form.get('editar-status').upper()
-    categoriaid = request.form.get('editar-categoriaid')
-    acao = request.form.get('DecisaoEditar')
-    mensagem_alerta = "Todos os campos são obrigatórios"
-    mensagem_erro = "Erro ao alterar dados da categoria"
-    mensagem_sucesso = "Categoria alterada com sucesso"
-    
-    # Caso operação seja cancelada recarrega a página
-    if acao == "cancelar":
-        return redirect(url_for('categorias.categorias'))
+    dados = request.get_json()
+    nome = dados.get('nome')
+    categoriaid = dados.get('editar-categoriaid')
 
-    if not (nome and status) and acao == "confirmar":
-        return render_template('categorias.html', mensagem_alerta=mensagem_alerta)  # Caso não sejam passados dados
-    elif acao == "confirmar" and categoria_Obj.editarcategoriaDAO(nome, status, categoriaid)[0]:
-        return render_template('categorias.html', mensagem_sucesso=mensagem_sucesso)  # Caso de sucesso no processo
+    status_recebido= dados.get('editar-status')
+    status = None
+    if status_recebido:
+        status = status_recebido.upper()
+    if not nome or not status or not categoriaid:
+        return jsonify({"Erro":"Nome e Status São obrigatórios"}), 400
+    sucesso, mensagem, status_code = categoria_Obj.editarcategoriaDAO(nome, status,categoriaid)
+
+
+    if sucesso:
+        return jsonify({"Mensagem": "Categoria Modificada com sucesso"}), 201
     else:
-        return render_template('categorias.html', mensagem_erro=mensagem_erro)  # Caso de erro no processo 
-   
+        return jsonify({"Erro":"erro ao Modificar  Categoria"}),500
+
 # Função para alterar o status categoria
-@categorias_blueprint.route('/alterar_StatusCategoria', methods=['POST'])
+@categorias_blueprint.route('/api/categoria/alt_status', methods=['POST'])
 def alterar_StatusCategoria():
-    acao = request.form.get('DecisaoAlterar')
-    Categoriaid = request.form.get('alterar_Status_selecionado')
-    mensagem_erro = "Erro ao alterar o status da categoria"
-    mensagem_sucesso = "Status da categoria alterado com sucesso"
-    mensagem_alerta_Status = "Categoria possui produtos ativos"
+    dados = request.get_json()
+    status_recebidos= dados.get('status')
+    categoriaid = dados.get('categoriaid')
 
-    # Caso operação seja cancelada recarrega a página
-    if acao == "cancelar":
-        return redirect(url_for('categorias.categorias'))
+    if not status_recebidos or not categoriaid:
+        return jsonify({"Mensage": "Categoria não encontrada"})
     
-    elif acao == "confirmar":           
-        opcoesStatus = ["ATIVO", "INATIVO"]
-       
-        if categoria_Obj.getStatusDAO(Categoriaid) == opcoesStatus[0]:  # Caso esteja ativo torna inativo
-            for produto in produtos_Obj.visualizar_produtos_DAO():
-                if categoria_Obj.getNomeDAO(Categoriaid) in produto['categoria_id'] and produto['status'] == "ATIVO":
-                    return render_template('produtos.html', mensagem_alerta=mensagem_alerta_Status)  # Caso possua produtos ativos náo fará a operação
-            if categoria_Obj.setStatusDAO(Categoriaid, opcoesStatus[1]):
-                return render_template('categorias.html', mensagem_sucesso=mensagem_sucesso)   # Sucesso na torca de status
-        
-        # Caso esteja inativo torna ativo
-        else: 
-            if categoria_Obj.setStatusDAO(Categoriaid, opcoesStatus[0]):
-                return render_template('categorias.html', mensagem_sucesso=mensagem_sucesso)  # Sucesso na torca de status
+    if status_recebidos: 
+        status = status_recebidos.upper()
+    sucesso,mensagem,status_code = categoria_Obj.setStatusDAO(categoriaid,status)
+
+    if sucesso:
+        return jsonify({"Mensagem": "Status da Categoria Modificada com sucesso"}), 201
     else:
-        return render_template('categorias.html', mensagem_erro=mensagem_erro)  # Caso de erro no processo
-   
+        return jsonify({"Erro":"erro ao Modificar Status da Categoria"}),500
