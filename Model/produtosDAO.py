@@ -110,7 +110,7 @@ class ProdutoDAO:
             cursor.execute(sql, (quantidade, produtoid))
             conectado.commit()
             cursor.close()
-            return True
+            return [True, "Produto atualizado com Sucesso",201]
         except sqlite3.Error as e:
             print(f"Erro: {e}")
 
@@ -123,7 +123,7 @@ class ProdutoDAO:
             cursor.execute(sql, (status, produtoid))
             conectado.commit()
             cursor.close()
-            return True
+            return [True, "Produto movido com Sucesso",201]
         except sqlite3.Error as e:
             print(f"Erro: {e}")
 
@@ -140,7 +140,7 @@ class ProdutoDAO:
                 conn.commit()
                 cursor.close()
                 conn.close()
-                return [True]
+                return [True, "Produto Criada com Sucesso",201]
             except mysql.connector.Error as err:
                 print(f"Erro: {err}")
                 return [False, "Erro ao adicionar produto", 500]
@@ -163,7 +163,7 @@ class ProdutoDAO:
                 conn.commit()
                 cursor.close()
                 conn.close()
-                return [True]
+                return [True, "Produto editado com Sucesso",201]
             except mysql.connector.Error as err:
                 print(f"Erro: {err}")
                 return [False, "Erro ao editar produto", 500]

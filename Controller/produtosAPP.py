@@ -1,4 +1,5 @@
-from flask import Blueprint, render_template, request, redirect, url_for
+from flask import Blueprint, jsonify, request
+from flask_cors import CORS
 from Model.categoriasDAO import CategoriaDAO
 from Model.produtosDAO import ProdutoDAO
 from Model.conexaoDAO import ConexaoDAO
@@ -7,168 +8,142 @@ from Model.saidaDAO import SaidaDAO
 from datetime import datetime
 
 # Criação do blueprint
-produtos_blueprint = Blueprint('produtos', __name__, template_folder='View')
+api_produtos_blueprint = Blueprint('api_produtos', __name__)
+CORS(api_produtos_blueprint)
 
-# Criação de objetos que serão utilizados
+# Objetos DAO
 categoria_Obj = CategoriaDAO()
 produtos_Obj = ProdutoDAO()
 entrada_Obj = EntradaDAO()
 saida_Obj = SaidaDAO()
 conexao = ConexaoDAO()
 
-# Função responsável por carregar o template de produtos
-@produtos_blueprint.route('/produtos', methods=['GET', 'POST'])
-def produtos():
+# Listar todos os produtos
+@api_produtos_blueprint.route('/api/produtos', methods=['GET'])
+def listar_produtos():
     if conexao.banco_conectado():
-        results_produtos = produtos_Obj.visualizar_produtos_DAO()
-        results_categoria = categoria_Obj.visualizarCategoriaDAO()
-        return render_template('produtos.html', produtos=results_produtos, categorias=results_categoria)
+        produtos = produtos_Obj.visualizar_produtos_DAO()
+        return jsonify(produtos)
     else:
-        return "Erro na conexão com o banco de dados"
+        return jsonify({"Erro": "Erro na conexão com o banco de dados"}), 500
 
-# Função para adicionar produtos    
-@produtos_blueprint.route('/add_produto', methods=['POST'])
-def add_produto():
-    nome = request.form.get('nome')
-    status = request.form.get('status').upper()
-    categoria = request.form.get('categoria')
-    preco = request.form.get('preco')
-    qnt_min = request.form.get('qnt_min')
-    acao = request.form.get('DecisaoAdicionar')
-    mensagem_alerta = "Todos os campos são obrigatórios"
-    mensagem_erro = "Erro ao cadastrar produto"
-    mensagem_alerta_duplicado = "Produto já cadastrado"
-    mensagem_erro_categoria="Categoria selecionada não existe"
-    mensagem_sucesso = "Produto cadastrado com sucesso"
+# Criar novo produto
+@api_produtos_blueprint.route('/api/produto/criar', methods=['POST'])
+def criar_produto():
+    dados = request.get_json()
+    nome = dados.get('nome')
+    status = dados.get('status', '').upper()
+    categoria_nome = dados.get('categoria')
+    preco = dados.get('preco')
+    qnt_min = dados.get('qnt_min')
 
-    # Caso operação seja cancelada recarrega a página
-    if acao == "cancelar":
-        return redirect(url_for('produtos.produtos'))
-   
-    # tradamento de dados
-    if "," in preco:
-        preco = preco.replace(",", ".")
+    if not (nome and status and categoria_nome and preco and qnt_min):
+        return jsonify({"Erro": "Todos os campos são obrigatórios"}), 400
 
-    if acao == "confirmar" and not (nome and status and categoria and preco and qnt_min):
-        return render_template('produtos.html', mensagem_alerta=mensagem_alerta)  # Caso não sejam passados dados
-    if acao == "confirmar" and nome in [produto['nome'] for produto in produtos_Obj.visualizar_produtos_DAO()]:
-        return render_template('produtos.html', mensagem_alerta=mensagem_alerta_duplicado)  # Nao adicionar itens duplicados
+    # Converter preço para float
+    try:
+        preco = float(str(preco).replace(',', '.'))
+    except ValueError:
+        return jsonify({"Erro": "Preço inválido"}), 400
+
+    if nome in [produto['nome'] for produto in produtos_Obj.visualizar_produtos_DAO()]:
+        return jsonify({"Erro": "Produto já cadastrado"}), 400
     
-    categorias = categoria_Obj.visualizarCategoriaDAO()    
-    if any(categoria_return['nome'] == categoria for categoria_return in categorias):
-        categoria = categoria_Obj.getCategoriaidDAO(categoria)  # Captura o id da categoria com base no nome
+    categorias = categoria_Obj.visualizarCategoriaDAO()
+    categoria = next((c for c in categorias if c['nome'] == categoria_nome), None)
+    if not categoria:
+        return jsonify({"Erro": "Categoria selecionada não existe"}), 400
+
+    categoria_id = categoria_Obj.getCategoriaidDAO(categoria_nome)
+
+    sucesso, _, _ = produtos_Obj.add_produto_DAO(nome, status, categoria_id, preco, qnt_min, "confirmar")
+    if sucesso:
+        return jsonify({"Mensagem": "Produto cadastrado com sucesso"}), 201
     else:
-        return render_template('produtos.html', mensagem_erro=mensagem_erro_categoria)  # Caso categoria não exista
-   
-    if acao == "confirmar" and produtos_Obj.add_produto_DAO(nome, status, categoria, preco, qnt_min, acao)[0]:
-        return render_template('produtos.html', mensagem_sucesso=mensagem_sucesso)  # Caso de sucesso no processo
-    else:
-        return render_template('produtos.html', mensagem_erro=mensagem_erro)  # Caso de erro no processo
-   
-# Função para editar produtos
-@produtos_blueprint.route('/editar_produto', methods=['POST'])
+        return jsonify({"Erro": "Erro ao cadastrar produto"}), 500
+
+# Editar produto
+@api_produtos_blueprint.route('/api/produto/editar', methods=['POST'])
 def editar_produto():
-    nome = request.form.get('editar-nome')
-    status = request.form.get('editar-status').upper()
-    categoria = request.form.get('editar-categoria')
-    preco = request.form.get('editar-preco')
-    qnt_min = request.form.get('editar-qnt_min')
-    produtoid = request.form.get('editar-produtoid')
-    acao = request.form.get('DecisaoEditar')
-    mensagem_alerta = "Todos os campos são obrigatórios"
-    mensagem_erro = "Erro ao alterar dados do produto"
-    mensagem_sucesso = "Produto alterado com sucesso"
+    dados = request.get_json()
+    nome = dados.get('nome')
+    status = dados.get('status', '').upper()
+    categoria_nome = dados.get('categoria')
+    preco = dados.get('preco')
+    qnt_min = dados.get('qnt_min')
+    produtoid = dados.get('produtoid')
 
-    # Caso operação seja cancelada recarrega a página
-    if acao == "cancelar":
-        return redirect(url_for('produtos.produtos'))
+    if not (nome and status and categoria_nome and preco and qnt_min and produtoid):
+        return jsonify({"Erro": "Todos os campos são obrigatórios"}), 400
 
-    if not (nome and status and categoria and preco and qnt_min) and acao == "confirmar":
-        return render_template('produtos.html', mensagem_alerta=mensagem_alerta)  # Caso não sejam passados dados
-   
-    categorias = categoria_Obj.visualizarCategoriaDAO()    
-    if any(categoria_return['nome'] == categoria for categoria_return in categorias):
-        categoria = categoria_Obj.getCategoriaidDAO(categoria)  # Captura o id da categoria com base no nome
+    try:
+        preco = float(str(preco).replace(',', '.'))
+    except ValueError:
+        return jsonify({"Erro": "Preço inválido"}), 400
+
+    categorias = categoria_Obj.visualizarCategoriaDAO()
+    categoria = next((c for c in categorias if c['nome'] == categoria_nome), None)
+    if not categoria:
+        return jsonify({"Erro": "Categoria selecionada não existe"}), 400
+
+    categoria_id = categoria_Obj.getCategoriaidDAO(categoria_nome)
+
+    sucesso, _, _ = produtos_Obj.editar_produto_DAO(nome, status, categoria_id, preco, qnt_min, produtoid)
+    if sucesso:
+        return jsonify({"Mensagem": "Produto alterado com sucesso"}), 200
     else:
-        return render_template('produtos.html', mensagem_erro="Categoria selecionada não existe")  # Caso categoria não exista
-   
-    if acao == "confirmar" and produtos_Obj.editar_produto_DAO(nome, status, categoria, preco, qnt_min, produtoid)[0]:
-        # tradamento de dados
-        if "," in preco:
-            preco = preco.replace(",", ".")
-        return render_template('produtos.html', mensagem_sucesso=mensagem_sucesso)  # Caso de sucesso no processo
-    else:
-        return render_template('produtos.html', mensagem_erro=mensagem_erro)  # Caso de erro no processo
-   
-# Função para mover produtos
-@produtos_blueprint.route('/mover_produto', methods=['POST'])
+        return jsonify({"Erro": "Erro ao alterar produto"}), 500
+
+# Mover produto (entrada ou saída)
+@api_produtos_blueprint.route('/api/produto/mover', methods=['POST'])
 def mover_produto():
-    produtoid = request.form.get('mover-produtoid')
-    tipo_movimentacao = request.form.get('tipo-mover')
-    quantidade = request.form.get('quantidade-mover')
-    acao = request.form.get('DecisaoMover')
-    
-    mensagem_alerta = "Informe um valor de entrada ou saída"
-    mensagem_erro_quantia = "A quantidade solicitada excede o estoque disponível! selecione outra quantia"
-    mensagem_erro_input = "Informe uma quantidade positiva"
-    mensagem_erro = "Erro ao alterar a quantidade de estoque"
-    mensagem_sucesso = "Quantidade alterada com sucesso"
-   
-    # Caso operação seja cancelada recarrega a página
-    if acao == "cancelar":
-            return redirect(url_for('produtos.produtos'))
-        
-    # Tratamento de dados   
-    if (quantidade == ""):
-        return render_template('produtos.html', mensagem_alerta=mensagem_alerta)
-    else:
+    dados = request.get_json()
+    produtoid = dados.get('produtoid')
+    tipo = dados.get('tipo')  # Entrada ou Saida
+    quantidade = dados.get('quantidade')
+
+    if not produtoid or not tipo or not quantidade:
+        return jsonify({"Erro": "Todos os campos são obrigatórios"}), 400
+
+    try:
         quantidade = int(quantidade)
-        
-    if (quantidade < 0):
-        return render_template('produtos.html', mensagem_alerta=mensagem_erro_input)    # Formato de quantidade negativa passado 
-    elif (quantidade == 0):
-        return render_template('produtos.html', mensagem_alerta=mensagem_alerta)        # Quantidade nula passada 
+        if quantidade <= 0:
+            raise ValueError
+    except ValueError:
+        return jsonify({"Erro": "Quantidade inválida"}), 400
+
+    quantidade_atual = produtos_Obj.getQuantidadeDAO(produtoid)
+    categoria_id = produtos_Obj.getCategoriaDAO(produtoid)
+
+    if tipo.upper() == "SAIDA":
+        if quantidade > quantidade_atual:
+            return jsonify({"Erro": "Quantidade solicitada excede o estoque disponível"}), 400
+        nova_qnt = quantidade_atual - quantidade
+        if produtos_Obj.setQuantidadeDAO(produtoid, nova_qnt):
+            saida_Obj.add_saida_DAO(produtoid, categoria_id, quantidade, datetime.now().strftime('%Y-%m-%d'))
+            return jsonify({"Mensagem": "Saída registrada com sucesso"}), 200
+
+    elif tipo.upper() == "ENTRADA":
+        nova_qnt = quantidade_atual + quantidade
+        if produtos_Obj.setQuantidadeDAO(produtoid, nova_qnt):
+            entrada_Obj.add_entrada_DAO(produtoid, categoria_id, quantidade, datetime.now().strftime('%Y-%m-%d'))
+            return jsonify({"Mensagem": "Entrada registrada com sucesso"}), 200
+
+    return jsonify({"Erro": "Erro ao mover produto"}), 500
+
+# Alterar status do produto
+@api_produtos_blueprint.route('/api/produto/alterar_status', methods=['POST'])
+def alterar_status_produto():
+    dados = request.get_json()
+    produtoid = dados.get('produtoid')
+
+    if not produtoid:
+        return jsonify({"Erro": "Produto não informado"}), 400
+
+    status_atual = produtos_Obj.getStatusDAO(produtoid)
+    novo_status = "INATIVO" if status_atual == "ATIVO" else "ATIVO"
+
+    if produtos_Obj.setStatusDAO(produtoid, novo_status):
+        return jsonify({"Mensagem": f"Status do produto alterado para {novo_status}"}), 200
     else:
-        if acao == "confirmar":
-            # Cálculo da diferença entre a quantidade atual e a nova quantidade passada
-            quantidade_atual = produtos_Obj.getQuantidadeDAO(produtoid)
-            diferenca = quantidade_atual - quantidade
-
-            # Caso subtração seja negativa (ERRO)
-            if tipo_movimentacao == "Saida" and (diferenca < 0):
-                return render_template('produtos.html', mensagem_erro_quantia=mensagem_erro_quantia)  
-            # Caso subtração seja positiva (OK)
-            elif tipo_movimentacao == "Saida" and (diferenca >= 0):
-                if produtos_Obj.setQuantidadeDAO(produtoid, diferenca):
-                    saida_Obj.add_saida_DAO(produtoid, produtos_Obj.getCategoriaDAO(produtoid), quantidade, datetime.now().strftime('%Y-%m-%d'))
-                    return render_template('produtos.html', mensagem_sucesso=mensagem_sucesso)  
-            # Caso a operação seja de adição
-            elif tipo_movimentacao == "Entrada" and produtos_Obj.setQuantidadeDAO(produtoid, (quantidade_atual+ quantidade)):
-                entrada_Obj.add_entrada_DAO(produtoid, produtos_Obj.getCategoriaDAO(produtoid), quantidade, datetime.now().strftime('%Y-%m-%d'))
-                return render_template('produtos.html', mensagem_sucesso=mensagem_sucesso)  
-        else:
-            return render_template('produtos.html', mensagem_erro=mensagem_erro)
-
-# Função para alterar o status
-@produtos_blueprint.route('/alterar_StatusProduto', methods=['POST'])
-def alterar_StatusProduto():
-    acao = request.form.get('DecisaoAlterar')
-    produtoid = request.form.get('alterar_Status_selecionado')
-    mensagem_erro = "Erro ao alterar o status do produto"
-    mensagem_sucesso = "Status do produto alterado com sucesso"
-
-    # Caso operação seja cancelada recarrega a página
-    if acao == "cancelar":
-        return redirect(url_for('produtos.produtos'))
-    elif acao == "confirmar":
-        opcoesStatus = ["ATIVO", "INATIVO"]
-        # Trasforma o status em "Inativo"
-        if produtos_Obj.getStatusDAO(produtoid) == opcoesStatus[0]:
-            if produtos_Obj.setStatusDAO(produtoid, opcoesStatus[1]):
-                return render_template('produtos.html', mensagem_sucesso=mensagem_sucesso)  # Em caso de sucesso retorna mensagem de sucesso  
-        # Trasforma o status em "Ativo"
-        else:
-            if produtos_Obj.setStatusDAO(produtoid, opcoesStatus[0]):
-                return render_template('produtos.html', mensagem_sucesso=mensagem_sucesso)  # Em caso de sucesso retorna mensagem de sucesso        
-    else:
-        return render_template('produtos.html', mensagem_erro=mensagem_erro)    # Em caso de erro retorna mensagem de erro  
+        return jsonify({"Erro": "Erro ao alterar o status"}), 500

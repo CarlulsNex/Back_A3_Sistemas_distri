@@ -1,6 +1,6 @@
 from flask import Flask, jsonify 
 from flask_cors import CORS   
-from Controller.produtosAPP import produtos_blueprint  
+from Controller.produtosAPP import api_produtos_blueprint 
 from Controller.categoriasAPP import categorias_blueprint
 from Controller.relatoriosAPP import relatorio_blueprint
 
@@ -9,7 +9,7 @@ app = Flask(__name__)
 
 CORS(app)
 # Registra os blueprints
-app.register_blueprint(produtos_blueprint)
+app.register_blueprint(api_produtos_blueprint)
 app.register_blueprint(categorias_blueprint)
 app.register_blueprint(relatorio_blueprint)
 
