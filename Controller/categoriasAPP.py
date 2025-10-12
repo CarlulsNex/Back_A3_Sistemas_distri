@@ -1,5 +1,4 @@
-from flask import Blueprint, jsonify
-from flask import request
+from flask import Blueprint, jsonify, request
 from flask_cors import CORS
 from Model.categoriasDAO import CategoriaDAO
 from Model.produtosDAO import ProdutoDAO
