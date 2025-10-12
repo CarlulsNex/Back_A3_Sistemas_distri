@@ -110,7 +110,7 @@ class ProdutoDAO:
             cursor.execute(sql, (quantidade, produtoid))
             conectado.commit()
             cursor.close()
-            return [True, "Produto atualizado com Sucesso",201]
+            return [True, "Quantidade de produto alterada com Sucesso", 200]
         except sqlite3.Error as e:
             print(f"Erro: {e}")
 
@@ -123,13 +123,13 @@ class ProdutoDAO:
             cursor.execute(sql, (status, produtoid))
             conectado.commit()
             cursor.close()
-            return [True, "Produto movido com Sucesso",201]
+            return [True, "Status de produto alterado com Sucesso", 200]
         except sqlite3.Error as e:
             print(f"Erro: {e}")
 
     ''' CRUD '''
     # Adiciona um produto novo.
-    def add_produto_DAO(self, nome, status, categoria, preco, qnt_min, acao):
+    def add_produto_DAO(self, nome, status, categoria, preco, qnt_min ):
         if conexao.banco_conectado()[0]:
             db_config = conexao.dados_db()
             try:
@@ -140,7 +140,7 @@ class ProdutoDAO:
                 conn.commit()
                 cursor.close()
                 conn.close()
-                return [True, "Produto Criada com Sucesso",201]
+                return [True, "Produto adicionado com Sucesso", 200]
             except mysql.connector.Error as err:
                 print(f"Erro: {err}")
                 return [False, "Erro ao adicionar produto", 500]
@@ -163,7 +163,7 @@ class ProdutoDAO:
                 conn.commit()
                 cursor.close()
                 conn.close()
-                return [True, "Produto editado com Sucesso",201]
+                return [True, "Produto Editado com Sucesso", 200]
             except mysql.connector.Error as err:
                 print(f"Erro: {err}")
                 return [False, "Erro ao editar produto", 500]
