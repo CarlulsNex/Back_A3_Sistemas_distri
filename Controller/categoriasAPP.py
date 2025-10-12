@@ -49,9 +49,10 @@ def add_categoria():
 def editar_categoria():
     dados = request.get_json()
     nome = dados.get('nome')
-    categoriaid = dados.get('editar-categoriaid')
+    print(f"DADOS RECEBIDOS DO FRONT-END: {dados}") 
+    categoriaid = dados.get('editCategoriaId')
 
-    status_recebido= dados.get('editar-status')
+    status_recebido= dados.get('editStatus')
     status = None
     if status_recebido:
         status = status_recebido.upper()
@@ -61,25 +62,24 @@ def editar_categoria():
 
 
     if sucesso:
-        return jsonify({"Mensagem": "Categoria Modificada com sucesso"}), 201
+        return jsonify({"Mensagem": "Categoria Modificada com sucesso"}), 200
     else:
         return jsonify({"Erro":"erro ao Modificar  Categoria"}),500
-
-# Função para alterar o status categoria
+# Função para alterar o status da categoria
 @categorias_blueprint.route('/api/categoria/alt_status', methods=['POST'])
 def alterar_StatusCategoria():
-    dados = request.get_json()
-    status_recebidos= dados.get('status')
-    categoriaid = dados.get('categoriaid')
+        dados = request.get_json()
+        status_recebidos= dados.get('status')
+        categoriaid = dados.get('categoriaid')
 
-    if not status_recebidos or not categoriaid:
-        return jsonify({"Mensage": "Categoria não encontrada"})
-    
-    if status_recebidos: 
-        status = status_recebidos.upper()
-    sucesso,mensagem,status_code = categoria_Obj.setStatusDAO(categoriaid,status)
+        if not status_recebidos or not categoriaid:
+            return jsonify({"Mensage": "Categoria não encontrada"})
+        
+        if status_recebidos: 
+            status = status_recebidos.upper()
+        sucesso,mensagem,status_code = categoria_Obj.setStatusDAO(categoriaid,status)
 
-    if sucesso:
-        return jsonify({"Mensagem": "Status da Categoria Modificada com sucesso"}), 201
-    else:
-        return jsonify({"Erro":"erro ao Modificar Status da Categoria"}),500
+        if sucesso:
+            return jsonify({"Mensagem": "Status da Categoria Modificada com sucesso"}), 200
+        else:
+            return jsonify({"Erro":"erro ao Modificar Status da Categoria"}),500

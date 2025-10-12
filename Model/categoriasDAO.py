@@ -98,7 +98,7 @@ class CategoriaDAO:
                     cursor.execute(sql, (status, categoriaid))
                     conn.commit()
                     cursor.close()
-                    return [True, "Categoria Criada com Sucesso",201]
+                    return [True, "Categoria Criada com Sucesso",200]
                 except mysql.connector.Error as e:
                     return [False, "Erro ao adicionar categoria", 500]
             else:
@@ -140,7 +140,7 @@ class CategoriaDAO:
                 conn.commit()
                 cursor.close()
                 conn.close()
-                return [True, "Categoria Modificada com Sucesso",201]
+                return [True, "Categoria Modificada com Sucesso",20]
             except mysql.connector.Error as err:
                 print(f"Erro: {err}")
                 return [False, "Erro ao editar categoria", 500]
