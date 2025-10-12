@@ -20,7 +20,7 @@ class SaidaDAO:
                 conn = mysql.connector.connect(**db_config)
                 cursor = conn.cursor()
                 query = "INSERT INTO saidas (produto_id, categoria_idS, quantidade, data_saida) VALUES (%s, %s, %s, %s)"
-                cursor.execute(query, (produtoid.strip(), categoriaid, quantidade, data))
+                cursor.execute(query, (produtoid, categoriaid, quantidade, data))
                 conn.commit()
                 cursor.close()
                 conn.close()
