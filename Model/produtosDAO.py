@@ -182,9 +182,6 @@ class ProdutoDAO:
                 results = cursor.fetchall()
                 cursor.close()
                 conn.close()
-                for obj in results:
-                    if 'categoria_id' in obj:
-                        obj['categoria_id'] = categoria_Obj.getNomeDAO(obj['categoria_id'])
                 return results
             except mysql.connector.Error as err:
                 print(f"Erro: {err}")
