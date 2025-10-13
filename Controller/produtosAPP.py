@@ -56,7 +56,7 @@ def criar_produto():
 
     categoria_id = categoria_Obj.getCategoriaidDAO(categoria_nome)
 
-    sucesso, _, _ = produtos_Obj.add_produto_DAO(nome, status, categoria_id, preco, qnt_min, "confirmar")
+    sucesso, _, _ = produtos_Obj.add_produto_DAO(nome, status, categoria_id, preco, qnt_min)
     if sucesso:
         return jsonify({"Mensagem": "Produto cadastrado com sucesso"}), 201
     else:
