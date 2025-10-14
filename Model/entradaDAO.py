@@ -38,16 +38,21 @@ class EntradaDAO:
             try:
                 conn = mysql.connector.connect(**db_config)
                 cursor = conn.cursor(dictionary=True)
-                query = "SELECT * FROM entradas"
+                query = """     SELECT
+                                    e.*,
+                                    c.nome AS nome_categoria,
+                                    p.nome AS nome_produto
+                                FROM
+                                    entradas AS e
+                                INNER JOIN
+                                    categorias AS c ON e.categoria_idE = c.categoriaid
+                                INNER JOIN
+                                    produtos AS p ON e.produto_id = p.produtoid 
+                    """
                 cursor.execute(query)
                 results = cursor.fetchall()
                 cursor.close()
                 conn.close()
-                for obj in results:
-                    if 'categoria_idE' in obj:
-                        obj['categoria_idE'] = categoria_Obj.getNomeDAO(obj['categoria_idE'])
-                    if 'produto_id' in obj:
-                        obj['produto_id'] = produto_Obj.getNomeDAO(obj['produto_id'])
                 return results
             except mysql.connector.Error as err:
                 print(f"Erro: {err}")

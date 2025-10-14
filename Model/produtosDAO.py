@@ -177,14 +177,20 @@ class ProdutoDAO:
             try:
                 conn = mysql.connector.connect(**db_config)
                 cursor = conn.cursor(dictionary=True)
-                query = "SELECT * FROM produtos"
+                query = """
+                         SELECT
+                            p.*,
+                            c.nome AS nome_categoria
+                        FROM
+                            produtos AS p
+                        INNER JOIN
+                            categorias AS c ON p.categoria_id = c.categoriaid
+                        """
+
                 cursor.execute(query)
                 results = cursor.fetchall()
                 cursor.close()
                 conn.close()
-                for obj in results:
-                    if 'categoria_id' in obj:
-                        obj['categoria_id'] = categoria_Obj.getNomeDAO(obj['categoria_id'])
                 return results
             except mysql.connector.Error as err:
                 print(f"Erro: {err}")

@@ -21,8 +21,9 @@ conexao = ConexaoDAO()
 # Listar todos os produtos
 @api_produtos_blueprint.route('/api/produtos', methods=['GET'])
 def listar_produtos():
-    if conexao.banco_conectado():
-        produtos = produtos_Obj.visualizar_produtos_DAO()
+    # A verificação da conexão já é feita dentro da DAO
+    produtos = produtos_Obj.visualizar_produtos_DAO()
+    if produtos is not None:
         return jsonify(produtos)
     else:
         return jsonify({"Erro": "Erro na conexão com o banco de dados"}), 500
@@ -37,62 +38,59 @@ def criar_produto():
     preco = dados.get('preco')
     qnt_min = dados.get('qnt_min')
 
-    if not (nome and status and categoria_nome and preco and qnt_min):
+    if not all([nome, status, categoria_nome, preco, qnt_min]):
         return jsonify({"Erro": "Todos os campos são obrigatórios"}), 400
 
-    # Converter preço para float
     try:
         preco = float(str(preco).replace(',', '.'))
-    except ValueError:
-        return jsonify({"Erro": "Preço inválido"}), 400
+        qnt_min = int(qnt_min)
+    except (ValueError, TypeError):
+        return jsonify({"Erro": "Preço e Quantidade Mínima devem ser números válidos"}), 400
 
-    if nome in [produto['nome'] for produto in produtos_Obj.visualizar_produtos_DAO()]:
+    # Verifica se o produto já existe
+    lista_produtos = produtos_Obj.visualizar_produtos_DAO()
+    if any(produto['nome'].lower() == nome.lower() for produto in lista_produtos):
         return jsonify({"Erro": "Produto já cadastrado"}), 400
     
-    categorias = categoria_Obj.visualizarCategoriaDAO()
-    categoria = next((c for c in categorias if c['nome'] == categoria_nome), None)
-    if not categoria:
+    categoria_id = categoria_Obj.getCategoriaidDAO(categoria_nome)
+    if not categoria_id:
         return jsonify({"Erro": "Categoria selecionada não existe"}), 400
 
-    categoria_id = categoria_Obj.getCategoriaidDAO(categoria_nome)
-
-    sucesso, _, _ = produtos_Obj.add_produto_DAO(nome, status, categoria_id, preco, qnt_min)
+    sucesso, mensagem, status_code = produtos_Obj.add_produto_DAO(nome, status, categoria_id, preco, qnt_min)
     if sucesso:
-        return jsonify({"Mensagem": "Produto cadastrado com sucesso"}), 201
+        return jsonify({"Mensagem": mensagem}), status_code
     else:
-        return jsonify({"Erro": "Erro ao cadastrar produto"}), 500
+        return jsonify({"Erro": mensagem}), status_code
 
 # Editar produto
 @api_produtos_blueprint.route('/api/produto/editar', methods=['POST'])
 def editar_produto():
     dados = request.get_json()
+    produtoid = dados.get('produtoid')
     nome = dados.get('nome')
     status = dados.get('status', '').upper()
     categoria_nome = dados.get('categoria')
     preco = dados.get('preco')
     qnt_min = dados.get('qnt_min')
-    produtoid = dados.get('produtoid')
 
-    if not (nome and status and categoria_nome and preco and qnt_min and produtoid):
+    if not all([produtoid, nome, status, categoria_nome, preco, qnt_min]):
         return jsonify({"Erro": "Todos os campos são obrigatórios"}), 400
 
     try:
         preco = float(str(preco).replace(',', '.'))
-    except ValueError:
-        return jsonify({"Erro": "Preço inválido"}), 400
-
-    categorias = categoria_Obj.visualizarCategoriaDAO()
-    categoria = next((c for c in categorias if c['nome'] == categoria_nome), None)
-    if not categoria:
-        return jsonify({"Erro": "Categoria selecionada não existe"}), 400
+        qnt_min = int(qnt_min)
+    except (ValueError, TypeError):
+        return jsonify({"Erro": "Preço e Quantidade Mínima devem ser números válidos"}), 400
 
     categoria_id = categoria_Obj.getCategoriaidDAO(categoria_nome)
+    if not categoria_id:
+        return jsonify({"Erro": "Categoria selecionada não existe"}), 400
 
-    sucesso, _, _ = produtos_Obj.editar_produto_DAO(nome, status, categoria_id, preco, qnt_min, produtoid)
+    sucesso, mensagem, status_code = produtos_Obj.editar_produto_DAO(nome, status, categoria_id, preco, qnt_min, produtoid)
     if sucesso:
-        return jsonify({"Mensagem": "Produto alterado com sucesso"}), 200
+        return jsonify({"Mensagem": mensagem}), status_code
     else:
-        return jsonify({"Erro": "Erro ao alterar produto"}), 500
+        return jsonify({"Erro": mensagem}), status_code
 
 # Mover produto (entrada ou saída)
 @api_produtos_blueprint.route('/api/produto/mover', methods=['POST'])
@@ -102,14 +100,14 @@ def mover_produto():
     tipo = dados.get('tipo')  # Entrada ou Saida
     quantidade = dados.get('quantidade')
 
-    if not produtoid or not tipo or not quantidade:
+    if not all([produtoid, tipo, quantidade]):
         return jsonify({"Erro": "Todos os campos são obrigatórios"}), 400
 
     try:
         quantidade = int(quantidade)
         if quantidade <= 0:
             raise ValueError
-    except ValueError:
+    except (ValueError, TypeError):
         return jsonify({"Erro": "Quantidade inválida"}), 400
 
     quantidade_atual = produtos_Obj.getQuantidadeDAO(produtoid)
@@ -119,13 +117,15 @@ def mover_produto():
         if quantidade > quantidade_atual:
             return jsonify({"Erro": "Quantidade solicitada excede o estoque disponível"}), 400
         nova_qnt = quantidade_atual - quantidade
-        if produtos_Obj.setQuantidadeDAO(produtoid, nova_qnt):
+        resultado = produtos_Obj.setQuantidadeDAO(produtoid, nova_qnt)
+        if resultado and resultado[0]:
             saida_Obj.add_saida_DAO(produtoid, categoria_id, quantidade, datetime.now().strftime('%Y-%m-%d'))
             return jsonify({"Mensagem": "Saída registrada com sucesso"}), 200
 
     elif tipo.upper() == "ENTRADA":
         nova_qnt = quantidade_atual + quantidade
-        if produtos_Obj.setQuantidadeDAO(produtoid, nova_qnt):
+        resultado = produtos_Obj.setQuantidadeDAO(produtoid, nova_qnt)
+        if resultado and resultado[0]:
             entrada_Obj.add_entrada_DAO(produtoid, categoria_id, quantidade, datetime.now().strftime('%Y-%m-%d'))
             return jsonify({"Mensagem": "Entrada registrada com sucesso"}), 200
 
@@ -141,9 +141,19 @@ def alterar_status_produto():
         return jsonify({"Erro": "Produto não informado"}), 400
 
     status_atual = produtos_Obj.getStatusDAO(produtoid)
-    novo_status = "INATIVO" if status_atual == "ATIVO" else "ATIVO"
+    novo_status = "INATIVO" if status_atual.upper() == "ATIVO" else "ATIVO"
 
-    if produtos_Obj.setStatusDAO(produtoid, novo_status):
+    resultado = produtos_Obj.setStatusDAO(produtoid, novo_status)
+    if resultado and resultado[0]:
         return jsonify({"Mensagem": f"Status do produto alterado para {novo_status}"}), 200
     else:
         return jsonify({"Erro": "Erro ao alterar o status"}), 500
+
+# Rota para buscar categorias, que é usada pelo JS para popular os selects
+@api_produtos_blueprint.route('/api/categorias', methods=['GET'])
+def listar_categorias():
+    categorias = categoria_Obj.visualizarCategoriaDAO()
+    if categorias is not None:
+        return jsonify(categorias)
+    else:
+        return jsonify({"Erro": "Erro ao buscar categorias"}), 500
