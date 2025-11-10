@@ -27,13 +27,18 @@ def categorias():
 @categorias_blueprint.route('/api/categoria/criar', methods=['POST'])
 def add_categoria():
     dados = request.get_json()
-    nome = dados.get('nome')
-    status = dados.get('status').upper()
-    if not(nome and status):
+    
+    if not dados:
         return jsonify({"Erro":"Nome e Status são obrigatórios"}), 400
     
+    nome =dados.get('nome')
+    status = dados.get('status')
+
+    if not nome or not status:
+        return({"Erro":"Nome e Status são obrigatórios"})
+    status_maiusculo = status.upper()
     
-    sucesso, mensagem, status_code = categoria_Obj.adicionarCategoriaDAO(nome, status.upper())
+    sucesso, mensagem, status_code = categoria_Obj.adicionarCategoriaDAO(nome, status_maiusculo)
 
 
     if sucesso:

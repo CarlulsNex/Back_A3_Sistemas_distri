@@ -11,6 +11,58 @@ produto_Obj = ProdutoDAO()
 
 class EntradaDAO:
 
+    def contar_total_produtos_DAO(self):
+            """Conta o número total de produtos cadastrados."""
+            if conexao.banco_conectado()[0]:
+                db_config = conexao.dados_db()
+                try:
+                    conn = mysql.connector.connect(**db_config)
+                    cursor = conn.cursor()
+                    query = "SELECT COUNT(*) FROM produtos;"
+                    cursor.execute(query)
+                    total = cursor.fetchone()[0]
+                    cursor.close()
+                    conn.close()
+                    return total
+                except mysql.connector.Error as err:
+                    print(f"Erro no DAO: {err}")
+                    return 0 # Retorna 0 em caso de erro
+
+    def contar_categorias_ativas_DAO(self):
+            """Conta o número total de categorias com status 'ativo'."""
+            if conexao.banco_conectado()[0]:
+                db_config = conexao.dados_db()
+                try:
+                    conn = mysql.connector.connect(**db_config)
+                    cursor = conn.cursor()
+                    
+                    query = "SELECT COUNT(*) FROM categorias WHERE status = 'ATIVO';"
+                    cursor.execute(query)
+                    total = cursor.fetchone()[0]
+                    cursor.close()
+                    conn.close()
+                    return total
+                except mysql.connector.Error as err:
+                    print(f"Erro no DAO: {err}")
+                    return 0
+
+    def contar_produtos_estoque_baixo_DAO(self):
+            """Conta produtos com quantidade em estoque abaixo de um limite (ex: 10)."""
+            if conexao.banco_conectado()[0]:
+                db_config = conexao.dados_db()
+                try:
+                    conn = mysql.connector.connect(**db_config)
+                    cursor = conn.cursor()
+                    query = "SELECT COUNT(*) FROM produtos WHERE quantidade <= 10;"
+                    cursor.execute(query)
+                    total = cursor.fetchone()[0]
+                    cursor.close()
+                    conn.close()
+                    return total
+                except mysql.connector.Error as err:
+                    print(f"Erro no DAO: {err}")
+                    return 0
+    
     ''' CRUD '''
     # Função para adicionar uma nova entrada ao banco de dados
     def add_entrada_DAO(self, produtoid, categoriaid, quantidade, data):
