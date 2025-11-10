@@ -6,7 +6,7 @@ class ConexaoDAO:
     def dados_db(self):
         return {'user': 'main',
                 'password': "Abc12345",
-                'host': "3.16.159.227",
+                'host': "3.12.148.73",
                 'database': "estoque"}
 
     # Função para se conectar ao banco de dados
